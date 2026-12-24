@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c111b">
+  <meta name="description" content="Подготовка к зачёту по истории России на основе учебника 2024 года, пособий ЛЭТИ и методических указаний: 40 вопросов и 20 билетов.">
+  <title>История России — подготовка к зачёту</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="mobile-scrim" id="mobileScrim"></div>
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#overview" data-action="navigate" data-page="overview" aria-label="На главную">
+        <span class="brand-mark">И</span>
+        <span class="brand-text"><strong>HISTORY</strong><small>ИСТОРИЯ РОССИИ</small></span>
+      </a>
+      <div class="semester-label">ЗАЧЁТ · ОСЕНЬ 2026</div>
+      <nav class="side-nav" id="sideNav" aria-label="Основная навигация"></nav>
+      <div class="sidebar-bottom">
+        <div class="mini-progress-title"><span>Подготовка</span><strong id="sideProgressText">0 / 40</strong></div>
+        <div class="progress-track"><span id="sideProgressBar"></span></div>
+        <p>Прогресс сохраняется в этом браузере.</p>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn menu-btn" id="menuButton" aria-label="Открыть меню">☰</button>
+          <div class="breadcrumbs"><span>УЧЕБНЫЙ ТРЕНАЖЁР</span><b>/</b><strong id="pageCrumb">ОБЗОР</strong></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="search-trigger" data-action="openSearch"><span class="search-glass">⌕</span><span>Поиск по материалам</span><kbd>Ctrl K</kbd></button>
+          <div class="xp-chip"><span class="xp-star">✦</span><strong id="xpCount">0 XP</strong></div>
+        </div>
+      </header>
+      <div class="page-wrap" id="mainView" tabindex="-1"></div>
+      <footer class="site-footer">
+        <span>ИСТОРИЯ РОССИИ · ПОДГОТОВКА К ЗАЧЁТУ</span>
+        <span>40 вопросов · 20 билетов · 7 тематических разделов</span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="search-overlay" id="searchOverlay" aria-hidden="true">
+    <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Поиск по материалам">
+      <div class="search-dialog-top"><span class="search-glass">⌕</span><input id="globalSearch" type="search" placeholder="Найти вопрос, дату или термин…" autocomplete="off"><kbd>ESC</kbd></div>
+      <div class="search-hint">Поиск по формулировкам, конспектам, датам, планам и терминам.</div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="modalOverlay" aria-hidden="true"><div class="modal-card" id="modalCard"></div></div>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
