@@ -125,7 +125,7 @@
       <div class="eyebrow">ВОПРОС ${String(t.id).padStart(2,'0')} · ${esc(t.period)}</div><h1 class="page-title">${esc(t.title)}</h1>
       <p class="page-subtitle">Опорный ответ для устного выступления. Используй план как структуру ответа, а даты и термины — для конкретики.</p>
       <div class="topic-layout"><div class="topic-main">
-        <section class="topic-detail-card"><h2>Краткий ответ</h2><p class="topic-summary">${esc(t.summary)}</p></section>
+        <section class="topic-detail-card"><h2>Опорный конспект: главное по теме</h2><p class="topic-summary">${esc(t.summary)}</p></section>
         <section class="topic-detail-card" style="margin-top:12px"><h2>План ответа</h2><ol class="topic-plan">${t.plan.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></section>
         <section class="topic-detail-card" style="margin-top:12px"><h2>Ключевые даты и события</h2><div class="event-list">${t.dates.map(([d,e])=>`<div class="event-row"><span class="event-date">${esc(d)}</span><span class="event-text">${esc(e)}</span></div>`).join('')}</div></section>
         <section class="topic-detail-card" style="margin-top:12px"><h2>Термины</h2><div class="meta-list">${t.terms.map(([a,b])=>`<div class="meta-item"><strong>${esc(a)}</strong><span>${esc(b)}</span></div>`).join('')}</div></section>

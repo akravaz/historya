@@ -1,4 +1,4 @@
-const CACHE_NAME = 'history-study-v2';
+const CACHE_NAME = 'history-study-v3-fact-focus';
 const APP_FILES = [
   './', './index.html', './styles.css', './data.js', './app.js', './manifest.webmanifest',
   './assets/icon.svg', './assets/tickets-01-08.webp', './assets/tickets-09-16.webp',
