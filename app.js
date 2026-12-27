@@ -14,17 +14,17 @@
   const baseState = {
     page:'overview', currentTopic:1, currentTicket:1, completed:[], completedTickets:[], knownCards:[], hardCards:[],
     cardIndex:0, cardFlipped:false, quizSession:[], quizIndex:0, quizChoice:null, quizScore:0, quizFinished:false,
-    quizRuns:0, quizBest:0, quizLast:0, quizRecorded:false, quizCount:10, topicFilter:'all', topicSearch:'', timelineSearch:''
+    quizRuns:0, quizBest:0, quizLast:0, quizRecorded:false, quizCount:10, quizScope:'all', quizSeen:[], topicFilter:'all', topicSearch:'', timelineSearch:''
   };
   function loadState(){
     try{
       const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
-      return {...baseState,...saved,page:'overview',completed:Array.isArray(saved.completed)?saved.completed:[],completedTickets:Array.isArray(saved.completedTickets)?saved.completedTickets:[],knownCards:Array.isArray(saved.knownCards)?saved.knownCards:[],hardCards:Array.isArray(saved.hardCards)?saved.hardCards:[]};
+      return {...baseState,...saved,page:'overview',completed:Array.isArray(saved.completed)?saved.completed:[],completedTickets:Array.isArray(saved.completedTickets)?saved.completedTickets:[],knownCards:Array.isArray(saved.knownCards)?saved.knownCards:[],hardCards:Array.isArray(saved.hardCards)?saved.hardCards:[],quizSeen:Array.isArray(saved.quizSeen)?saved.quizSeen:[],quizSession:[],quizFinished:false,quizChoice:null,quizIndex:0};
     }catch(_){return {...baseState};}
   }
   let state=loadState();
   function save(){
-    try{localStorage.setItem(storageKey,JSON.stringify({...state,page:'overview',quizSession:[]}));}catch(_){/* storage may be blocked; app remains usable */}
+    try{localStorage.setItem(storageKey,JSON.stringify({...state,page:'overview',quizSession:[],quizFinished:false,quizChoice:null,quizIndex:0}));}catch(_){/* storage may be blocked; app remains usable */}
     updateShellStats();
   }
   const navItems=[['overview','⌂','Обзор'],['topics','▤','Все вопросы'],['tickets','▣','Билеты'],['cards','◈','Карточки'],['quiz','✓','Тестирование'],['timeline','↗','Хронология'],['sources','▧','Источники'],['progress','◷','Прогресс']];
@@ -94,7 +94,7 @@
       <div class="quick-grid">
         <button class="quick-card" data-action="randomTicket"><span class="quick-icon">▣</span><span><strong>Случайный билет</strong><small>Два вопроса, как на зачёте</small></span></button>
         <button class="quick-card" data-action="navigate" data-page="cards"><span class="quick-icon">◈</span><span><strong>Карточки</strong><small>Даты, события и термины</small></span></button>
-        <button class="quick-card" data-action="navigate" data-page="quiz"><span class="quick-icon">✓</span><span><strong>Проверить знания</strong><small>Тест на 10, 20 или 40 вопросов</small></span></button>
+        <button class="quick-card" data-action="navigate" data-page="quiz"><span class="quick-icon">✓</span><span><strong>Проверить знания</strong><small>Тематические тесты · 200 заданий с рандомизацией</small></span></button>
       </div>
       <div class="notice"><strong>О материалах.</strong> Формулировки 40 тем взяты из DOCX, билеты сверены с фотографиями. Конспекты и тесты переработаны с приоритетом учебника «История России» под ред. Ю. А. Петрова (2024), пособия ЛЭТИ 2016 года и методических указаний к семинарам ЛЭТИ 2012 года. Для отдельных периодов подключены профильные пособия ЛЭТИ 2004–2015 годов. Источники и страницы указаны в каждом вопросе.</div>`;
   }
@@ -174,27 +174,75 @@
       </div><aside class="flash-side"><div class="filter-card"><h3>Прогресс карточек</h3><div class="stat-value" style="font-size:28px">${pct(known,cards.length)}%</div><div class="progress-track"><span style="width:${pct(known,cards.length)}%"></span></div><p style="margin-top:8px">${known} из ${cards.length} отмечено как знакомые.</p></div><div class="filter-card"><h3>Отложено на повторение</h3><div class="stat-value" style="font-size:28px">${state.hardCards.length}</div><p>Карточки, которые ты решил повторить позже.</p></div><div class="filter-card"><h3>Откуда карточки</h3><p>Карточки составлены из дат и терминов в 40 опорных конспектах. Они помогают запоминать факты, но не заменяют развёрнутый устный ответ.</p></div><button class="btn" data-action="resetCards">Сбросить отметки карточек</button></aside></div>`;
   }
 
+  function quizPool(scope){
+    if(!scope||scope==='all')return DB.quiz;
+    if(scope.startsWith('section:')){const id=scope.slice(8);const ids=sectionTopics(id).map(t=>t.id);return DB.quiz.filter(q=>ids.includes(Number(q.topic)));}
+    if(scope.startsWith('topic:')){const id=Number(scope.slice(6));return DB.quiz.filter(q=>Number(q.topic)===id);}
+    return DB.quiz;
+  }
+  function quizScopeLabel(scope){
+    if(!scope||scope==='all')return 'Весь курс';
+    if(scope.startsWith('section:'))return getSection(scope.slice(8))?.title||'Выбранный раздел';
+    if(scope.startsWith('topic:')){const t=getTopic(Number(scope.slice(6)));return t?`Вопрос ${String(t.id).padStart(2,'0')} · ${t.title}`:'Выбранная тема';}
+    return 'Весь курс';
+  }
   function renderQuizStart(){
-    mainView.innerHTML=`${header('ПРОВЕРКА ЗНАНИЙ','Тестирование','Вопросы составлены по ключевым датам и положениям конспектов. После каждого выбора появляется пояснение.')}
-      <div class="quiz-start-grid"><button class="quiz-start-card" data-action="startQuiz" data-count="10"><strong>10 вопросов</strong><span>Короткая проверка · примерно один круг по темам</span></button><button class="quiz-start-card" data-action="startQuiz" data-count="20"><strong>20 вопросов</strong><span>Средняя тренировка · половина списка</span></button><button class="quiz-start-card" data-action="startQuiz" data-count="40"><strong>40 вопросов</strong><span>Полная проверка · все темы по одному разу</span></button></div>
-      <div class="notice"><strong>Важно:</strong> это тренировочный тест, а не официальный тест преподавателя. Он проверяет основные факты и понятия; для зачёта нужно уметь раскрывать каждый вопрос устно.</div>
+    const countsByTopic=Object.fromEntries(topics.map(t=>[t.id,DB.quiz.filter(q=>Number(q.topic)===t.id).length]));
+    const scope=state.quizScope||'all';
+    const pool=quizPool(scope);
+    const options=[`<option value="all" ${scope==='all'?'selected':''}>Весь курс (${DB.quiz.length})</option>`,...DB.sections.map(sec=>{
+      const secOpt=`<option value="section:${esc(sec.id)}" ${scope===`section:${sec.id}`?'selected':''}>Весь раздел · ${esc(sec.title)} (${quizPool(`section:${sec.id}`).length})</option>`;
+      const topicOpts=sectionTopics(sec.id).map(t=>`<option value="topic:${t.id}" ${scope===`topic:${t.id}`?'selected':''}>Вопрос ${String(t.id).padStart(2,'0')} · ${esc(t.title)} (${countsByTopic[t.id]})</option>`).join('');
+      return `<optgroup label="${esc(sec.title)}">${secOpt}${topicOpts}</optgroup>`;
+    })].join('');
+    const available=state.quizSeen.filter(id=>pool.some(q=>q.id===id)).length;
+    const remaining=Math.max(0,pool.length-available);
+    mainView.innerHTML=`${header('ПРОВЕРКА ЗНАНИЙ','Тестирование',`В банке ${DB.quiz.length} вопросов: по 5 заданий на каждую из 40 тем. Вопросы и варианты ответов перемешиваются при каждом запуске.`)}
+      <section class="quiz-picker">
+        <div class="quiz-picker-top"><div><div class="eyebrow">НАСТРОЙКА ТЕСТА</div><h2>Выбери тему подготовки</h2><p>Можно пройти весь курс, отдельный исторический период или один конкретный вопрос из билета.</p></div><div class="quiz-bank-total"><strong>${DB.quiz.length}</strong><span>заданий</span></div></div>
+        <label class="quiz-field-label" for="quizScopeSelect">Тема или раздел</label>
+        <select class="field select-field quiz-scope-select" id="quizScopeSelect">${options}</select>
+        <div class="quiz-picker-bottom">
+          <label class="quiz-count-wrap"><span class="quiz-field-label">Количество вопросов</span><select class="field select-field" id="quizCountSelect"><option value="5" ${String(state.quizCount)==='5'?'selected':''}>5 вопросов</option><option value="10" ${String(state.quizCount)==='10'?'selected':''}>10 вопросов</option><option value="20" ${String(state.quizCount)==='20'?'selected':''}>20 вопросов</option><option value="40" ${String(state.quizCount)==='40'?'selected':''}>40 вопросов</option><option value="all" ${state.quizCount==='all'?'selected':''}>Все доступные (${pool.length})</option></select></label>
+          <button class="btn primary quiz-start-selected" data-action="startSelectedQuiz">Начать случайный тест <span>→</span></button>
+        </div>
+        <div class="quiz-selection-meta"><span>${esc(quizScopeLabel(scope))}</span><span>${pool.length} заданий · ${remaining} ещё не встречались</span></div>
+      </section>
+      <div class="section-heading"><div><h2>Быстрый выбор периода</h2><p>Нажми на период, чтобы запустить случайную подборку.</p></div></div>
+      <div class="quiz-section-grid">${DB.sections.map(sec=>{const n=quizPool(`section:${sec.id}`).length;return `<button class="quiz-section-card" data-action="startQuiz" data-scope="section:${esc(sec.id)}" data-count="10"><span class="quiz-section-count">${n} заданий</span><strong>${esc(sec.title)}</strong><small>${sec.range[0]}–${sec.range[1]} вопросы · случайные 10</small></button>`;}).join('')}</div>
+      <details class="quiz-topic-catalog"><summary>Открыть все 40 тем по отдельности</summary><div class="quiz-topic-list">${topics.map(t=>`<button class="quiz-topic-pick ${scope===`topic:${t.id}`?'selected':''}" data-action="selectQuizScope" data-scope="topic:${t.id}"><span class="quiz-topic-no">${String(t.id).padStart(2,'0')}</span><span class="quiz-topic-title">${esc(t.title)}</span><span class="quiz-topic-count">${countsByTopic[t.id]} тестов</span></button>`).join('')}</div></details>
+      <div class="notice"><strong>Рандомизация:</strong> порядок вопросов и варианты ответов перемешиваются. Вопросы не повторяются в новых попытках, пока не пройден весь выбранный пул; затем начинается новый круг. При выборе отдельной темы доступны все 5 заданий по соответствующему вопросу зачёта.</div>
       <div class="section-heading"><div><h2>Результаты</h2><p>Статистика хранится только в этом браузере.</p></div></div><div class="stat-grid"><div class="stat-card"><div class="stat-label">Попыток</div><div class="stat-value">${state.quizRuns}</div></div><div class="stat-card"><div class="stat-label">Лучший результат</div><div class="stat-value">${state.quizBest}%</div></div><div class="stat-card"><div class="stat-label">Последний результат</div><div class="stat-value">${state.quizLast}%</div></div><div class="stat-card"><div class="stat-label">Вопросов в базе</div><div class="stat-value">${DB.quiz.length}</div></div></div>`;
   }
-  function startQuiz(count){
-    state.quizCount=Number(count)||10;state.quizSession=shuffle(DB.quiz).slice(0,Math.min(state.quizCount,DB.quiz.length));state.quizIndex=0;state.quizChoice=null;state.quizScore=0;state.quizFinished=false;state.quizRecorded=false;state.page='quiz';render();
+  function startQuiz(count,scope='all'){
+    const pool=quizPool(scope);
+    const requested=count==='all'?pool.length:Math.max(1,Number(count)||10);
+    const size=Math.min(requested,pool.length);
+    const seen=new Set(state.quizSeen||[]);
+    const unseen=shuffle(pool.filter(q=>!seen.has(q.id)));
+    const previouslySeen=shuffle(pool.filter(q=>seen.has(q.id)));
+    const selected=[...unseen,...previouslySeen].slice(0,size);
+    state.quizCount=count;
+    state.quizScope=scope;
+    state.quizSession=shuffle(selected).map(q=>{
+      const answers=shuffle(q.a.map((text,index)=>({text,correct:index===q.c})));
+      return {...q,a:answers.map(x=>x.text),c:answers.findIndex(x=>x.correct)};
+    });
+    state.quizIndex=0;state.quizChoice=null;state.quizScore=0;state.quizFinished=false;state.quizRecorded=false;state.page='quiz';render();
   }
   function renderQuiz(){
     if(state.quizFinished){
       const score=state.quizScore,total=state.quizSession.length,percent=pct(score,total);
-      if(!state.quizRecorded){state.quizRuns+=1;state.quizLast=percent;state.quizBest=Math.max(state.quizBest,percent);state.quizRecorded=true;save();}
-      mainView.innerHTML=`${header('РЕЗУЛЬТАТ ТРЕНИРОВКИ','Тест завершён',`${percent>=80?'Хороший результат.':percent>=60?'Неплохо, но стоит повторить ошибки.':'Вернись к конспектам и попробуй ещё раз.'}`)}<section class="quiz-card"><div class="eyebrow">ТВОЙ РЕЗУЛЬТАТ</div><div class="result-score">${score}<small> / ${total}</small></div><div class="progress-track"><span style="width:${percent}%"></span></div><p class="page-subtitle">Правильных ответов: ${percent}%. Результат сохранён в статистике.</p><div class="quiz-actions"><button class="btn" data-action="navigate" data-page="topics">К конспектам</button><button class="btn primary" data-action="startQuiz" data-count="${state.quizCount}">Повторить тест ↻</button></div></section>`;
+      if(!state.quizRecorded){state.quizRuns+=1;state.quizLast=percent;state.quizBest=Math.max(state.quizBest,percent);state.quizSeen=[...new Set([...(state.quizSeen||[]),...state.quizSession.map(q=>q.id)])];state.quizRecorded=true;save();}
+      mainView.innerHTML=`${header('РЕЗУЛЬТАТ ТРЕНИРОВКИ','Тест завершён',`${percent>=80?'Хороший результат.':percent>=60?'Неплохо, но стоит повторить ошибки.':'Вернись к конспектам и попробуй ещё раз.'}`)}<section class="quiz-card"><div class="eyebrow">ТВОЙ РЕЗУЛЬТАТ</div><div class="result-score">${score}<small> / ${total}</small></div><div class="progress-track"><span style="width:${percent}%"></span></div><p class="page-subtitle">Правильных ответов: ${percent}%. Результат сохранён в статистике. Область: ${esc(quizScopeLabel(state.quizScope))}.</p><div class="quiz-actions"><button class="btn" data-action="navigate" data-page="topics">К конспектам</button><button class="btn primary" data-action="startQuiz" data-count="${esc(state.quizCount)}" data-scope="${esc(state.quizScope||'all')}">Новая случайная подборка ↻</button></div></section>`;
       return;
     }
     if(!state.quizSession.length){renderQuizStart();return;}
     const item=state.quizSession[state.quizIndex],chosen=state.quizChoice;
-    mainView.innerHTML=`${header('ПРОВЕРКА ЗНАНИЙ','Тренировочный тест',`Вопрос ${state.quizIndex+1} из ${state.quizSession.length} · Тема ${item.topic}`)}
+    const topic=getTopic(item.topic);
+    mainView.innerHTML=`${header('ПРОВЕРКА ЗНАНИЙ','Тренировочный тест',`Вопрос ${state.quizIndex+1} из ${state.quizSession.length} · Тема ${String(item.topic).padStart(2,'0')}: ${topic?esc(topic.title):''}`)}
       <section class="quiz-card"><div class="quiz-top"><span>ВОПРОС ${state.quizIndex+1} / ${state.quizSession.length}</span><span>ПРАВИЛЬНО: ${state.quizScore}</span></div><div class="quiz-progress"><span style="width:${pct(state.quizIndex,state.quizSession.length)}%"></span></div><h2>${esc(item.q)}</h2><div class="quiz-options">${item.a.map((a,i)=>{let cl='';if(chosen!==null){if(i===item.c)cl='correct';else if(i===chosen)cl='wrong';}return `<button class="quiz-option ${cl}" data-action="quizChoose" data-choice="${i}" ${chosen!==null?'disabled':''}><span class="option-letter">${['A','B','C','D'][i]}</span><span>${esc(a)}</span>${chosen!==null&&i===item.c?'<span style="margin-left:auto;color:var(--mint)">✓</span>':''}</button>`;}).join('')}</div>
-      ${chosen!==null?`<div class="quiz-feedback ${chosen===item.c?'good':'bad'}"><strong>${chosen===item.c?'Верно.':'Не совсем.'}</strong> ${esc(item.e)} <span style="display:block;margin-top:5px;color:#8594a4">Тема ${item.topic}: ${esc(getTopic(item.topic).title)}</span></div>`:''}
+      ${chosen!==null?`<div class="quiz-feedback ${chosen===item.c?'good':'bad'}"><strong>${chosen===item.c?'Верно.':'Не совсем.'}</strong> ${esc(item.e)} <span style="display:block;margin-top:5px;color:#8594a4">Вопрос ${item.topic}: ${esc(topic?.title||'')}</span></div>`:''}
       <div class="quiz-actions"><button class="btn quiet" data-action="exitQuiz">Выйти</button>${chosen!==null?`<button class="btn primary" data-action="quizNext">${state.quizIndex===state.quizSession.length-1?'Показать результат':'Следующий вопрос →'}</button>`:''}</div></section>`;
   }
 
@@ -284,7 +332,9 @@
       case 'cardKnow':{const c=cards[state.cardIndex];if(c&&!state.knownCards.includes(c.id))state.knownCards.push(c.id);state.hardCards=state.hardCards.filter(x=>x!==c?.id);state.cardIndex=(state.cardIndex+1)%cards.length;state.cardFlipped=false;save();renderCards();break;}
       case 'cardHard':{const c=cards[state.cardIndex];if(c&&!state.hardCards.includes(c.id))state.hardCards.push(c.id);state.cardIndex=(state.cardIndex+1)%cards.length;state.cardFlipped=false;save();renderCards();break;}
       case 'resetCards':if(confirm('Сбросить отметки всех карточек?')){state.knownCards=[];state.hardCards=[];state.cardIndex=0;state.cardFlipped=false;save();renderCards();}break;
-      case 'startQuiz':startQuiz(target.dataset.count);break;
+      case 'startQuiz':startQuiz(target.dataset.count,target.dataset.scope||'all');break;
+      case 'startSelectedQuiz':{const scope=$('#quizScopeSelect')?.value||'all';const count=$('#quizCountSelect')?.value||'10';startQuiz(count,scope);break;}
+      case 'selectQuizScope':state.quizScope=target.dataset.scope||'all';state.quizCount=10;renderQuizStart();break;
       case 'quizChoose':if(state.quizChoice===null){state.quizChoice=Number(target.dataset.choice);if(state.quizChoice===state.quizSession[state.quizIndex].c)state.quizScore++;renderQuiz();}break;
       case 'quizNext':state.quizIndex++;state.quizChoice=null;if(state.quizIndex>=state.quizSession.length)state.quizFinished=true;renderQuiz();break;
       case 'exitQuiz':state.quizSession=[];state.quizFinished=false;state.page='quiz';render();break;
@@ -305,12 +355,12 @@
     if(e.key==='Escape'){closeSearch();closeModal();closeMobileNav();}
   });
   function exportProgress(){
-    const payload={version:1,created:new Date().toISOString(),completed:state.completed,completedTickets:state.completedTickets,knownCards:state.knownCards,hardCards:state.hardCards,quizRuns:state.quizRuns,quizBest:state.quizBest,quizLast:state.quizLast};
+    const payload={version:1,created:new Date().toISOString(),completed:state.completed,completedTickets:state.completedTickets,knownCards:state.knownCards,hardCards:state.hardCards,quizRuns:state.quizRuns,quizBest:state.quizBest,quizLast:state.quizLast,quizSeen:state.quizSeen};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='history-progress.json';a.click();URL.revokeObjectURL(url);
   }
   $('#mainView').addEventListener('change',e=>{
     if(e.target.id==='progressFile'&&e.target.files?.[0]){
-      const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(reader.result);state.completed=Array.isArray(d.completed)?d.completed.filter(n=>getTopic(n)).map(Number):[];state.completedTickets=Array.isArray(d.completedTickets)?d.completedTickets.filter(n=>n>=1&&n<=20).map(Number):[];state.knownCards=Array.isArray(d.knownCards)?d.knownCards.filter(id=>cards.some(c=>c.id===id)):[];state.hardCards=Array.isArray(d.hardCards)?d.hardCards.filter(id=>cards.some(c=>c.id===id)):[];state.quizRuns=Number(d.quizRuns)||0;state.quizBest=Number(d.quizBest)||0;state.quizLast=Number(d.quizLast)||0;save();render();alert('Прогресс импортирован.');}catch(_){alert('Не удалось прочитать файл прогресса.');}};reader.readAsText(e.target.files[0]);
+      const reader=new FileReader();reader.onload=()=>{try{const d=JSON.parse(reader.result);state.completed=Array.isArray(d.completed)?d.completed.filter(n=>getTopic(n)).map(Number):[];state.completedTickets=Array.isArray(d.completedTickets)?d.completedTickets.filter(n=>n>=1&&n<=20).map(Number):[];state.knownCards=Array.isArray(d.knownCards)?d.knownCards.filter(id=>cards.some(c=>c.id===id)):[];state.hardCards=Array.isArray(d.hardCards)?d.hardCards.filter(id=>cards.some(c=>c.id===id)):[];state.quizRuns=Number(d.quizRuns)||0;state.quizBest=Number(d.quizBest)||0;state.quizLast=Number(d.quizLast)||0;state.quizSeen=Array.isArray(d.quizSeen)?d.quizSeen.filter(id=>DB.quiz.some(q=>q.id===id)):[];save();render();alert('Прогресс импортирован.');}catch(_){alert('Не удалось прочитать файл прогресса.');}};reader.readAsText(e.target.files[0]);
     }
   });
 
