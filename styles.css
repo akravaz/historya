@@ -56,3 +56,21 @@
 .quiz-topic-no{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(142,177,205,.24);border-radius:8px;color:#b9d1e8;font-size:10px;font-weight:750;font-variant-numeric:tabular-nums}
 .quiz-topic-title{color:#d8e1ea;font-size:10px;line-height:1.45}.quiz-topic-count{color:#93a9bd;font-size:9px;white-space:nowrap}
 @media(max-width:600px){.quiz-picker{padding:16px;border-radius:15px}.quiz-picker-top{gap:10px}.quiz-picker-top h2{font-size:17px}.quiz-picker-top p{font-size:10px}.quiz-bank-total{min-width:62px;height:62px;border-radius:13px}.quiz-bank-total strong{font-size:21px}.quiz-picker-bottom{grid-template-columns:1fr;gap:10px}.quiz-start-selected{width:100%}.quiz-selection-meta{flex-direction:column;gap:4px}.quiz-section-grid{grid-template-columns:1fr;gap:8px}.quiz-section-card{min-height:88px;padding:13px 14px}.quiz-topic-pick{grid-template-columns:29px minmax(0,1fr) auto;gap:8px;padding:10px 5px}.quiz-topic-no{width:27px;height:27px}.quiz-topic-title{font-size:9px}.quiz-topic-count{font-size:8px}}
+
+/* Test-answer coverage inside each study topic */
+.test-facts-card { padding: 0 !important; overflow: hidden; }
+.test-facts-card > summary { cursor: pointer; list-style: none; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:16px 18px; color:var(--text); }
+.test-facts-card > summary::-webkit-details-marker { display:none; }
+.test-facts-card > summary::after { content:'＋'; color:var(--accent); font-size:18px; margin-left:auto; }
+.test-facts-card[open] > summary::after { content:'−'; }
+.test-facts-count { color:var(--muted); font-size:12px; white-space:nowrap; font-weight:500; }
+.test-facts-list { border-top:1px solid var(--line); padding:4px 18px 12px; }
+.test-fact { display:grid; grid-template-columns:30px minmax(0,1fr); gap:10px; padding:13px 0; border-bottom:1px solid var(--line); }
+.test-fact:last-child { border-bottom:0; }
+.test-fact-number { display:grid; place-items:center; width:27px; height:27px; border-radius:8px; background:var(--panel-3); color:var(--accent-2); font-size:11px; font-weight:700; }
+.test-fact p { margin:0; }
+.test-fact-question { color:var(--muted); font-size:12px; line-height:1.45; }
+.test-fact-answer { color:var(--text); margin-top:4px !important; font-size:14px; line-height:1.5; }
+.test-fact-answer strong { color:var(--mint); }
+.test-fact-note { color:var(--muted); font-size:12px; margin-top:4px !important; line-height:1.5; }
+@media (max-width:560px) { .test-facts-card > summary { padding:14px; font-size:13px; } .test-facts-list { padding:2px 14px 8px; } }

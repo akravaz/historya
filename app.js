@@ -109,7 +109,7 @@
 
   function renderTopics(){
     const query=(state.topicSearch||'').trim().toLowerCase();
-    let list=topics.filter(t=>(state.topicFilter==='all'||t.group===state.topicFilter)&&(!query||`${t.id} ${t.title} ${t.summary} ${t.methodNote||''} ${(t.sources||[]).join(' ')} ${t.plan.join(' ')} ${t.terms.map(x=>x.join(' ')).join(' ')}`.toLowerCase().includes(query)));
+    let list=topics.filter(t=>(state.topicFilter==='all'||t.group===state.topicFilter)&&(!query||`${t.id} ${t.title} ${t.summary} ${t.methodNote||''} ${(t.sources||[]).join(' ')} ${t.plan.join(' ')} ${(t.testFacts||[]).map(x=>`${x.question} ${x.answer} ${x.note}`).join(' ')} ${t.terms.map(x=>x.join(' ')).join(' ')}`.toLowerCase().includes(query)));
     mainView.innerHTML=`${header('СПИСОК К ЗАЧЁТУ','Все вопросы','Все 40 формулировок сохранены в исходной нумерации. Используй поиск по теме, дате или термину.')}
       <div class="toolbar"><input class="field search-field" id="topicSearch" type="search" placeholder="Поиск по вопросам и конспектам…" value="${esc(state.topicSearch)}"><select class="field select-field" id="topicFilter"><option value="all">Все разделы</option>${DB.sections.map(s=>`<option value="${s.id}" ${state.topicFilter===s.id?'selected':''}>${esc(s.title)}</option>`).join('')}</select><span class="caption">${list.length} из 40</span></div>
       <div class="question-list" id="topicList">${list.length?list.map(t=>topicRow(t)).join(''):'<div class="empty-state">По этому запросу ничего не найдено. Попробуй изменить формулировку.</div>'}</div>
@@ -126,6 +126,7 @@
       <p class="page-subtitle">Опорный ответ для устного выступления. Используй план как структуру ответа, а даты и термины — для конкретики.</p>
       <div class="topic-layout"><div class="topic-main">
         <section class="topic-detail-card"><h2>Опорный конспект: главное по теме</h2><p class="topic-summary">${esc(t.summary)}</p></section>
+        ${t.testFacts?.length?`<details class="topic-detail-card test-facts-card" style="margin-top:12px"><summary><strong>Факты и ответы, которые проверяются в тесте</strong><span class="test-facts-count">${t.testFacts.length} пунктов</span></summary><div class="test-facts-list">${t.testFacts.map((f,i)=>`<article class="test-fact"><div class="test-fact-number">${String(i+1).padStart(2,'0')}</div><div><p class="test-fact-question">${esc(f.question)}</p><p class="test-fact-answer"><strong>Ответ:</strong> ${esc(f.answer)}</p><p class="test-fact-note">${esc(f.note)}</p></div></article>`).join('')}</div></details>`:''}
         <section class="topic-detail-card" style="margin-top:12px"><h2>План ответа</h2><ol class="topic-plan">${t.plan.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></section>
         <section class="topic-detail-card" style="margin-top:12px"><h2>Ключевые даты и события</h2><div class="event-list">${t.dates.map(([d,e])=>`<div class="event-row"><span class="event-date">${esc(d)}</span><span class="event-text">${esc(e)}</span></div>`).join('')}</div></section>
         <section class="topic-detail-card" style="margin-top:12px"><h2>Термины</h2><div class="meta-list">${t.terms.map(([a,b])=>`<div class="meta-item"><strong>${esc(a)}</strong><span>${esc(b)}</span></div>`).join('')}</div></section>
